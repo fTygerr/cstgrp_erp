@@ -13,7 +13,9 @@ import {
 } from './pallets.schema';
 import { generateExportOrderPdf, generatePalletLabelPdf } from './pallets.generate';
 
-const MAX_CONTENTS = 5;
+// Juan (02-dic-2026): hasta 10 jobs por pallet; antes eran 5. La etiqueta
+// cambia a formato compacto a partir de 3 jobs (ver pallet-label.html).
+const MAX_CONTENTS = 10;
 
 @Injectable()
 export class PalletsService {

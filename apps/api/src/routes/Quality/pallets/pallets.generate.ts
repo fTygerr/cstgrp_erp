@@ -61,6 +61,9 @@ export async function generatePalletLabelPdf(pallet: {
     client: pallet.client,
     folio: pallet.folio,
     contents: pallet.contents || [],
+    // Con 3 jobs o más la etiqueta normal ya se pasaba a una segunda hoja: se reduce
+    // el encabezado y el contenido va a dos columnas (hasta 10 jobs).
+    compact: (pallet.contents || []).length > 2,
   });
 
   return renderPdf(html, true);

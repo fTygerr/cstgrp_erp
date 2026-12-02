@@ -74,10 +74,24 @@
         font-size: 12px;
         padding-top: 4px;
       }
+      /* 3 jobs o más: encabezado más chico y contenido en dos columnas para
+         que hasta 10 jobs quepan en una sola hoja. */
+      .compact .top { grid-template-columns: 130px 1fr; }
+      .compact .logo img { width: 110px; }
+      .compact .title { font-size: 32px; }
+      .compact .client-value { font-size: 64px; }
+      .compact .pallet-value { font-size: 110px; }
+      .compact .content-list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 16px;
+      }
+      .compact .content-line { font-size: 17px; padding: 6px 6px 0 6px; }
+      .compact .content-desc { font-size: 11px; padding-bottom: 5px; }
     </style>
   </head>
   <body>
-    <div class="sheet">
+    <div class="sheet{{#compact}} compact{{/compact}}">
       <div class="top">
         <div class="logo"><img src="{{{logo}}}" alt="logo" /></div>
         <div>
@@ -94,14 +108,18 @@
       </div>
       <div class="box content">
         <span class="label">Content:</span>
-        {{#contents}}
-        <div class="content-line">
-          <span>-Job/PO: {{ref}};</span>
-          <span>{{part}};</span>
-          <span>{{amount}}pc.</span>
+        <div class="content-list">
+          {{#contents}}
+          <div class="content-item">
+            <div class="content-line">
+              <span>-Job/PO: {{ref}};</span>
+              <span>{{part}};</span>
+              <span>{{amount}}pc.</span>
+            </div>
+            <div class="content-desc">{{description}}</div>
+          </div>
+          {{/contents}}
         </div>
-        <div class="content-desc">{{description}}</div>
-        {{/contents}}
       </div>
     </div>
     <div class="footer">
