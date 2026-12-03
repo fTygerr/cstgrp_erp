@@ -21,6 +21,11 @@ Release procedure (proven, used for Phase 1 on 2026-07-23):
 ---
 
 ## Done in previous releases
+- 2026-12-03: Pallets hasta 10 jobs (antes 5) y etiqueta compacta desde 3
+  jobs (pedido de Juan; cambio hecho en la sesión ZenPet). SIN migración.
+  E2E en testing (10 entran, el 11 se bloquea; etiquetas de 6 y 10 en una
+  hoja). Merge ff master 211d042..160c5ea. Verificado en prod con la
+  etiqueta real del pallet 608 (5 jobs, una hoja).
 - 2026-11-25: obs 20-Nov (Juan) a prod por instrucción de Hector: requisición
   con cantidad por orden, fecha original al volver a dar check, una REQ
   abierta por material por usuario. Migración
