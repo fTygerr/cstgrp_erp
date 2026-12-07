@@ -347,10 +347,29 @@ export class ZenPetService {
     const openPos = await getOpenPoSummary(zp, true);
     const openPoLines = await getOpenPoLines(zp, false);
 
+    // Materia prima ordenada (dic-2026): renglones de OC aún sin check de
+    // almacén, la misma consulta de /zenpet/on-order (Vista ZenPet). Al dar
+    // check sale de aquí y entra a rawByFamily en la misma cantidad.
+    // byFamily usa las mismas llaves que rawByFamily para poder sumarlas.
+    const onOrderLines = await this.getOnOrder();
+    const ordenado = {
+      byFamily: await sql`
+        SELECT family, COUNT(DISTINCT code)::int AS materials, ROUND(SUM(units), 0) AS units,
+          mode() WITHIN GROUP (ORDER BY measurement) AS unit
+        FROM jsonb_to_recordset(${sql.json(onOrderLines as any)})
+          AS x(family text, code text, measurement text, units numeric)
+        GROUP BY 1 ORDER BY 1`,
+      lines: onOrderLines.map((r: any) => ({
+        ...r,
+        days: Math.floor((Date.now() - new Date(r.orderedAt + 'T00:00:00Z').getTime()) / 86400000),
+      })),
+    };
+
     return {
       generatedAt: new Date(),
       environment: process.env.DB_NAME || 'testing',
       rawByFamily,
+      ordenado,
       corteTela,
       serigrafia,
       cortePvc,
