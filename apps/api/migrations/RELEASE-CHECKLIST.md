@@ -21,6 +21,12 @@ Release procedure (proven, used for Phase 1 on 2026-07-23):
 ---
 
 ## Done in previous releases
+- 2026-12-08: ZenPet /etapas con llaves nuevas `ordenado` (OC de materia
+  prima sin recibir) y `recibido` (OC recibidas, 180 días, una por llegada
+  con waitDays). Aditivas, el resto del payload idéntico. SIN migración.
+  Merge ff master 160c5ea..759566b. Verificado en prod contra la base
+  (18 renglones ordenados, 124 recibidos). Guía actualizada en
+  ZenPet/zenpet-data-guide.md (sección 1b).
 - 2026-12-03: Pallets hasta 10 jobs (antes 5) y etiqueta compacta desde 3
   jobs (pedido de Juan; cambio hecho en la sesión ZenPet). SIN migración.
   E2E en testing (10 entran, el 11 se bloquea; etiquetas de 6 y 10 en una
