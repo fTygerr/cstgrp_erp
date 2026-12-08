@@ -365,11 +365,24 @@ export class ZenPetService {
       })),
     };
 
+    // Materia prima recibida (dic-2026, pedido de la sesión ZenPet): renglones de
+    // OC que almacén ya palomeó, últimos 180 días, uno por llegada (una entrega
+    // parcial da dos renglones con su fecha). waitDays = recibido − ordenado.
+    const recibido = (await this.getReceived()).map((r: any) => ({
+      ...r,
+      waitDays: Math.round(
+        (new Date(r.receivedAt + 'T00:00:00Z').getTime() -
+          new Date(r.orderedAt + 'T00:00:00Z').getTime()) /
+          86400000,
+      ),
+    }));
+
     return {
       generatedAt: new Date(),
       environment: process.env.DB_NAME || 'testing',
       rawByFamily,
       ordenado,
+      recibido,
       corteTela,
       serigrafia,
       cortePvc,
@@ -463,6 +476,28 @@ export class ZenPetService {
         AND m.code LIKE 'ZEN-Z%'
       GROUP BY m.id, p.id
       ORDER BY m.code, "orderedAt", p.ref`;
+  }
+
+  // espejo de getOnOrder: renglones de OC ya recibidos (active = true), con la
+  // fecha en que almacén les dio check
+  async getReceived(days = 180) {
+    const zp = await this.clientId();
+    return sql`
+      SELECT substring(m.code from 5 for 2) AS family, m.code, m.description, m.measurement,
+        ROUND(SUM(mm.amount)::numeric, 2) AS units, p.ref AS "order",
+        COALESCE((SELECT MIN(r.created_at) FROM records r WHERE r.text = 'Creo la orden ' || p.ref),
+          p.created_at)::date::text AS "orderedAt",
+        mm."activeDate"::text AS "receivedAt"
+      FROM materialmovements mm
+        JOIN purchaseorders p ON p.id = mm."purchaseId"
+        JOIN materials m ON m.id = mm."materialId"
+      WHERE mm.active = true AND mm.amount > 0
+        AND m."clientId" = ${zp}
+        AND COALESCE(m.type, case when m.product then 'producto' else 'materiaPrima' end) = 'materiaPrima'
+        AND m.code LIKE 'ZEN-Z%'
+        AND mm."activeDate" >= current_date - ${days}::int
+      GROUP BY m.id, p.id, mm."activeDate"
+      ORDER BY mm."activeDate" DESC, m.code`;
   }
 
   // PO abiertos (11-Sep): {summary, lines} — igual al reporte del ERP
