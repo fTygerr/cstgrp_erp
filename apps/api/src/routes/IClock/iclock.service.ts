@@ -30,6 +30,16 @@ const userCmd = (u: any) =>
   `\tPasswd=${u.passwd ?? ''}\tCard=${u.card ?? ''}\tGrp=${u.grp ?? 1}` +
   `\tTZ=${u.tz ?? ''}\tVerify=${u.verify ?? 0}`;
 
+// "Maria Socorro" + "Castañeda" -> "Maria Castaneda" (ASCII, máx 24 para la pantalla)
+export const clockName = (name: string, paternal: string) =>
+  `${(name || '').trim().split(/\s+/)[0] ?? ''} ${(paternal || '').trim()}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 .\-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
+
 const tmplCmd = (t: any) =>
   `DATA UPDATE ${t.kind === 'FP' ? 'FINGERTMP' : 'FACE'} PIN=${t.pin}\tFID=${t.fid}` +
   `\tSize=${t.size ?? t.tmp.length}\tValid=${t.valid ?? 1}\tTMP=${t.tmp}`;
@@ -157,6 +167,37 @@ export class IClockService {
     // el reloj destino debe tener el usuario antes que su huella/rostro
     const [u] = await sql`SELECT * FROM iclock_users WHERE pin = ${t.pin}`;
     await this.enqueueOthers(sn, [...(u ? [userCmd(u)] : []), tmplCmd(t)]);
+  }
+
+  // Alta / edición / reactivación en el ERP -> el empleado aparece en todos
+  // los relojes (número + nombre, sin huella) para registrarse en cualquiera.
+  // Nunca borra de los relojes (las bajas se quedan, por decisión de Hector).
+  async syncEmployee(employeeId: number) {
+    const [e] = await sql`
+      SELECT "noEmpleado", name, "paternalLastName", active FROM employees WHERE id = ${employeeId}`;
+    if (!e || !e.active || !e.noEmpleado) return;
+    const pin = String(e.noEmpleado);
+    const name = clockName(e.name, e.paternalLastName);
+    const [old] = await sql`SELECT * FROM iclock_users WHERE pin = ${pin}`;
+    if (old && old.name === name) return;
+    // si ya existía (p.ej. creado en el reloj) se conservan privilegio, clave, etc.
+    const u = old
+      ? { ...old, name }
+      : {
+          pin,
+          name,
+          pri: 0,
+          passwd: '',
+          card: '',
+          grp: '1',
+          tz: '0000000100000000',
+          verify: '0',
+        };
+    await sql`
+      INSERT INTO iclock_users (pin, name, pri, passwd, card, grp, tz, verify, from_sn, updated_at)
+      VALUES (${u.pin}, ${u.name}, ${u.pri}, ${u.passwd}, ${u.card}, ${u.grp}, ${u.tz}, ${u.verify}, 'ERP', now())
+      ON CONFLICT (pin) DO UPDATE SET name = EXCLUDED.name, from_sn = 'ERP', updated_at = now()`;
+    await this.enqueueOthers('ERP', [userCmd(u)]);
   }
 
   private async enqueueOthers(fromSn: string, cmds: string[]) {

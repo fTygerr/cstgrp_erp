@@ -18,11 +18,24 @@ import exceljs from 'exceljs';
 import { saveFile } from 'src/utils/storage';
 import { createRecord } from './employees.utils';
 import { ContextProvider } from 'src/interceptors/context.provider';
+import { IClockService } from '../../IClock/iclock.service';
 import { convertTableToExcel } from 'src/utils/exports';
 
 @Injectable()
 export class EmployeesService {
-  constructor(private readonly req: ContextProvider) {}
+  constructor(
+    private readonly req: ContextProvider,
+    private readonly iclock: IClockService,
+  ) {}
+
+  // Manda el empleado a los relojes checadores; si falla no detiene el guardado.
+  private async syncToClocks(employeeId: number) {
+    try {
+      await this.iclock.syncEmployee(employeeId);
+    } catch (err) {
+      console.error('ICLOCK syncEmployee', employeeId, err);
+    }
+  }
 
   async getAssistance(body) {
     const [firstDate] = getWeekDays(new Date());
@@ -147,6 +160,7 @@ export class EmployeesService {
       return employee.id;
     });
 
+    await this.syncToClocks(id);
     return id;
   }
 
@@ -192,6 +206,7 @@ export class EmployeesService {
       await createRecord({ previous: previousObj, current: newEmployee }, sql);
     });
 
+    await this.syncToClocks(body.id);
     return;
   }
 
@@ -243,6 +258,7 @@ export class EmployeesService {
     (${assistanceRow.id})`;
     });
 
+    await this.syncToClocks(data.id);
     return;
   }
 
