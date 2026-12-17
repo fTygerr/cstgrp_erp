@@ -20,6 +20,7 @@ async function bootstrap() {
     new FastifyAdapter({
       trustProxy: true,
     }),
+    { rawBody: true },
   );
 
   //Protection
@@ -35,6 +36,18 @@ async function bootstrap() {
   //Middleware
   await app.register(fastifyCookie as any);
   await app.register(multipart);
+
+  // Los relojes ZKTeco (/iclock) mandan texto plano, a veces sin
+  // content-type o con uno raro. Ese caso se recibe como string; el caso
+  // urlencoded lo parsea Nest y /iclock lee req.rawBody (rawBody: true).
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      '*',
+      { parseAs: 'string', bodyLimit: 20 * 1024 * 1024 },
+      (_req, body, done) => done(null, body),
+    );
 
   await app.listen(process.env.PORT || 3000, '0.0.0.0');
 }

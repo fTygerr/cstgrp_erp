@@ -16,6 +16,7 @@ import { MaintenanceModule } from './routes/Maintenance/maintenance.module';
 import { ContractorsModule } from './routes/Contractors/contractors.module';
 import { ZenPetModule } from './routes/ZenPet/zenpet.module';
 import { LegalModule } from './routes/Legal/legal.module';
+import { IClockModule } from './routes/IClock/iclock.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { LegalModule } from './routes/Legal/legal.module';
     ContractorsModule,
     ZenPetModule,
     LegalModule,
+    IClockModule,
   ],
 })
 export class AppModule {}

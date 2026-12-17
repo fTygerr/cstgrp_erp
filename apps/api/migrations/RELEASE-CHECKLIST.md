@@ -16,7 +16,12 @@ Release procedure (proven, used for Phase 1 on 2026-07-23):
 
 ## PENDING for next release
 
-(nada pendiente)
+- [ ] **Relojes checadores (/iclock), FASE DE PRUEBA, no liberar aún sin
+  OK de Hector.** El reloj ZKTeco no soporta HTTPS, así que en prod hace
+  falta una ruta HTTP SIN redirect en Traefik para `/iclock` de
+  `api.cstgrp.com` (archivo en /etc/dokploy/traefik/dynamic/, igual al de
+  testing `erp-iclock-testing.yml` pero apuntando a
+  `erp-backend-foso5j:3000`). Sin ella el reloj recibe 301 y no manda nada.
 
 ---
 
