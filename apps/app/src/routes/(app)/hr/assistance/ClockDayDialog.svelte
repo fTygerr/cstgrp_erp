@@ -99,7 +99,7 @@
 						<p class="text-sm text-muted-foreground">No hay checadas este día.</p>
 					{/each}
 					<p class="text-xs text-muted-foreground">
-						Turno Diurno 07:00 – 16:30 · tolerancia 10 min
+						Horario {day?.shift ?? ''}
 					</p>
 				</section>
 

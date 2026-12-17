@@ -11,7 +11,12 @@ export type ClockPunch = {
 	reason: string | null;
 };
 export type ClockSuggestion = { code: string; minutes?: number; review: boolean } | null;
-export type ClockDay = { date: string; punches: ClockPunch[]; suggestion: ClockSuggestion };
+export type ClockDay = {
+	date: string;
+	punches: ClockPunch[];
+	shift?: string;
+	suggestion: ClockSuggestion;
+};
 
 export function suggestionLabel(s: ClockSuggestion): string {
 	if (!s) return '';

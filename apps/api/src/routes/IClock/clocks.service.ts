@@ -9,8 +9,16 @@ import {
   manualPunchSchema,
 } from './clocks.schema';
 
-// Turno Diurno (los 570 min que ya usa Asistencia). Supuestos a confirmar con RH.
-export const SHIFT = { start: 7 * 60, end: 16 * 60 + 30, tolerance: 10 };
+// Horario oficial (Hector, 2026-12-17): entrada 06:20 con 5 min de tolerancia;
+// salida 16:35 de lunes a jueves y 14:15 el viernes. Índice = día (0 = lunes).
+type Shift = { start: number; end: number; tolerance: number };
+const MON_THU: Shift = { start: 6 * 60 + 20, end: 16 * 60 + 35, tolerance: 5 };
+const FRIDAY: Shift = { start: 6 * 60 + 20, end: 14 * 60 + 15, tolerance: 5 };
+export const SHIFTS: Shift[] = [MON_THU, MON_THU, MON_THU, MON_THU, FRIDAY];
+const hhmm = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const shiftLabel = (s: Shift) =>
+  `${hhmm(s.start)} – ${hhmm(s.end)} · tolerancia ${s.tolerance} min`;
 
 const VERIFY: Record<number, string> = {
   0: 'contraseña',
@@ -30,6 +38,7 @@ export function suggest(
   times: string[],
   isPast: boolean,
   isToday: boolean,
+  shift: Shift,
 ): Suggestion {
   if (!isPast && !isToday) return null;
   if (!times.length) return isPast ? { code: 'FALTA', review: true } : null;
@@ -39,13 +48,13 @@ export function suggest(
       : { code: 'EN_TURNO', review: false };
   const first = toMin(times[0]);
   const last = toMin(times[times.length - 1]);
-  const late = first - SHIFT.start;
-  const early = SHIFT.end - last;
-  if (late > SHIFT.tolerance)
+  const late = first - shift.start;
+  const early = shift.end - last;
+  if (late > shift.tolerance)
     return { code: 'RETARDO', minutes: late, review: false };
-  if (early > SHIFT.tolerance && !isToday)
+  if (early > shift.tolerance && !isToday)
     return { code: 'SALIDA_ANTICIPADA', minutes: early, review: true };
-  if (isToday && early > SHIFT.tolerance)
+  if (isToday && early > shift.tolerance)
     return { code: 'EN_TURNO', review: false };
   return { code: 'OK', review: false };
 }
@@ -126,17 +135,25 @@ export class ClocksService {
       result[pin] = arr.map((list, i) => ({
         date: days[i],
         punches: list,
+        shift: shiftLabel(SHIFTS[i]),
         suggestion:
           firstDay[pin] && days[i] >= firstDay[pin]
             ? suggest(
                 list.map((x) => x.time),
                 days[i] < today,
                 days[i] === today,
+                SHIFTS[i],
               )
             : null,
       }));
     }
-    return { monday, today, shift: SHIFT, days, employees: result };
+    return {
+      monday,
+      today,
+      shifts: SHIFTS.map(shiftLabel),
+      days,
+      employees: result,
+    };
   }
 
   async addManual(body: z.infer<typeof manualPunchSchema>) {
