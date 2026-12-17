@@ -1,8 +1,11 @@
 FROM node:20-slim AS build
+# El primer DNS del servidor (9.9.9.9) no responde y cada consulta tardaba 5 s:
+# pnpm install se caía por timeout. Con esto glibc alterna y espera 1 s máx.
+ENV RES_OPTIONS="rotate timeout:1 attempts:2"
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.5.2
 
 ARG VITE_BASEURL
 ENV VITE_BASEURL=${VITE_BASEURL}

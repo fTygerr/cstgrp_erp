@@ -16,25 +16,21 @@ Release procedure (proven, used for Phase 1 on 2026-07-23):
 
 ## PENDING for next release
 
-- [ ] **Relojes checadores (/iclock). No liberar sin OK de Hector.**
-  1. Migración `2026-12-17_relojes_checadores.sql` en prod (5 tablas nuevas
-     `iclock_*`, no toca nada existente; da de alta el Reloj 1
-     BQC2263000158 y el dispositivo MANUAL para checadas capturadas por
-     RH). Corrida en testing el 2026-12-17.
-  2. El reloj ZKTeco no soporta HTTPS: en prod hace falta una ruta HTTP SIN
-     redirect en Traefik para `/iclock` de `api.cstgrp.com` (archivo en
-     /etc/dokploy/traefik/dynamic/, igual a `erp-iclock-testing.yml` pero
-     apuntando a `erp-backend-foso5j:3000`). Sin ella el reloj recibe 301.
-  3. Copiar `iclock_users` (los 78 + 99999) e `iclock_templates` de testing
-     a prod (`pg_dump --data-only --column-inserts -t ...`). Sin eso el
-     reloj 2 no recibe a nadie y Relojes dice "No está en los relojes".
-  4. Reloj 2: alta con `INSERT INTO iclock_devices (sn, alias, enabled,
-     needs_full_sync) VALUES ('<serial>', 'Reloj 2', true, true)`; al
-     conectarse recibe todos los usuarios.
+- (nada)
 
 ---
 
 ## Done in previous releases
+- 2026-12-17: Relojes checadores ZKTeco (/iclock, /clocks, Asistencia con
+  checadas y propuesta, pantalla RRHH > Relojes). Respaldo
+  pre-relojes-checadores-20261217-1825.dump; migración
+  2026-12-17_relojes_checadores.sql en prod; copiados de testing 79
+  `iclock_users` + 1 `iclock_templates`; ruta HTTP sin redirect
+  /etc/dokploy/traefik/dynamic/erp-iclock-prod.yml -> erp-backend-foso5j:3000.
+  Merge ff master 759566b..dce6267. Falta: pasar el Reloj 1 de
+  testing.api a api.cstgrp.com; Reloj 2 se autoriza desde RRHH > Relojes
+  (aparece como pendiente al conectarse). Turno 07:00-16:30 / tolerancia
+  10 min están fijos en clocks.service.ts (confirmar con RH).
 - 2026-12-08: ZenPet /etapas con llaves nuevas `ordenado` (OC de materia
   prima sin recibir) y `recibido` (OC recibidas, 180 días, una por llegada
   con waitDays). Aditivas, el resto del payload idéntico. SIN migración.

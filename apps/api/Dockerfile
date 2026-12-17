@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/var/cache/apt \
 # Install pnpm
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.5.2
 
 # Set up working directory
 WORKDIR /app
