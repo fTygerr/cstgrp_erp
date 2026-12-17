@@ -31,7 +31,8 @@ import {
 	Slice,
 	History,
 	Hammer,
-	DollarSign
+	DollarSign,
+	Fingerprint
 } from 'lucide-svelte';
 
 export interface Traduction {
@@ -56,6 +57,7 @@ export const traductions: Record<string, Traduction> = {
 	directory: { text: 'Directorio', icon: BookUser },
 	formats: { text: 'Formatos', icon: FileSpreadsheet },
 	assistance: { text: 'Asistencia', icon: CalendarCheck },
+	clocks: { text: 'Relojes', icon: Fingerprint },
 	productivity: { text: 'Productividad', icon: Gauge },
 	employees: { text: 'Empleados', icon: UsersRound },
 	warehouse: { text: 'Inventario', icon: Warehouse },

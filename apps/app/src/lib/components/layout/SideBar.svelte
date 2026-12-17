@@ -296,6 +296,7 @@
 					{/if}
 					{#if hasAccess('assistance')}
 						<Accordion.Option href="/hr/assistance" />
+						<Accordion.Option href="/hr/clocks" />
 					{/if}
 					{#if hasAccess('productivity')}
 						<Accordion.Option href="/hr/productivity" />

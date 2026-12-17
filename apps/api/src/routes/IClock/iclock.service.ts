@@ -44,7 +44,8 @@ export class IClockService {
       WHERE sn = ${sn}
       RETURNING sn, enabled, needs_full_sync`;
     if (dev) return dev as any;
-    const [{ n }] = await sql`SELECT count(*)::int AS n FROM iclock_devices WHERE NOT enabled`;
+    const [{ n }] =
+      await sql`SELECT count(*)::int AS n FROM iclock_devices WHERE NOT enabled`;
     if (n >= MAX_UNKNOWN_DEVICES) return null;
     const [created] = await sql`
       INSERT INTO iclock_devices (sn, enabled, last_seen, last_ip)
@@ -59,12 +60,22 @@ export class IClockService {
     await sql`UPDATE iclock_devices SET options = ${body}, fw = COALESCE(${fw}, fw) WHERE sn = ${sn}`;
   }
 
+  // getrequest?INFO=fw,usuarios,huellas,checadas,ip,fpver,facever,facetmp,rostros,...
+  async saveInfo(sn: string, info: string) {
+    await sql`UPDATE iclock_devices SET info = ${info.slice(0, 500)} WHERE sn = ${sn}`;
+  }
+
   // ATTLOG: PIN \t YYYY-MM-DD HH:MM:SS \t status \t verify \t ...
   async savePunches(sn: string, body: string) {
     let inserted = 0;
     for (const line of body.split('\n')) {
       const f = line.replace(/\r$/, '').split('\t');
-      if (f.length < 2 || !f[0] || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(f[1])) continue;
+      if (
+        f.length < 2 ||
+        !f[0] ||
+        !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(f[1])
+      )
+        continue;
       const r = await sql`
         INSERT INTO iclock_punches (sn, pin, punched_at, status, verify, raw)
         VALUES (${sn}, ${f[0].trim()}, ${f[1]}::timestamp,
@@ -79,9 +90,12 @@ export class IClockService {
   async saveOperLog(sn: string, body: string) {
     for (const raw of body.split('\n')) {
       const line = raw.replace(/\r$/, '');
-      if (line.startsWith('USER ')) await this.upsertUser(sn, kv(line.slice(5)));
-      else if (line.startsWith('FP ')) await this.upsertTemplate(sn, 'FP', kv(line.slice(3)));
-      else if (line.startsWith('FACE ')) await this.upsertTemplate(sn, 'FACE', kv(line.slice(5)));
+      if (line.startsWith('USER '))
+        await this.upsertUser(sn, kv(line.slice(5)));
+      else if (line.startsWith('FP '))
+        await this.upsertTemplate(sn, 'FP', kv(line.slice(3)));
+      else if (line.startsWith('FACE '))
+        await this.upsertTemplate(sn, 'FACE', kv(line.slice(5)));
       // OPLOG (bitácora del reloj) no se guarda por ahora
     }
   }
@@ -101,8 +115,13 @@ export class IClockService {
     const [old] = await sql`SELECT * FROM iclock_users WHERE pin = ${u.pin}`;
     const same =
       old &&
-      old.name === u.name && old.pri === u.pri && old.passwd === u.passwd &&
-      old.card === u.card && old.grp === u.grp && old.tz === u.tz && old.verify === u.verify;
+      old.name === u.name &&
+      old.pri === u.pri &&
+      old.passwd === u.passwd &&
+      old.card === u.card &&
+      old.grp === u.grp &&
+      old.tz === u.tz &&
+      old.verify === u.verify;
     if (same) return;
     await sql`
       INSERT INTO iclock_users (pin, name, pri, passwd, card, grp, tz, verify, from_sn, updated_at)
@@ -113,7 +132,11 @@ export class IClockService {
     await this.enqueueOthers(sn, [userCmd(u)]);
   }
 
-  private async upsertTemplate(sn: string, kind: 'FP' | 'FACE', d: Record<string, string>) {
+  private async upsertTemplate(
+    sn: string,
+    kind: 'FP' | 'FACE',
+    d: Record<string, string>,
+  ) {
     const t = {
       pin: (d.PIN ?? '').trim(),
       kind,
@@ -140,7 +163,9 @@ export class IClockService {
     // los que esperan sync completo ya lo recibirán todo de una vez
     const others = await sql`
       SELECT sn FROM iclock_devices WHERE enabled AND NOT needs_full_sync AND sn <> ${fromSn}`;
-    for (const o of others) for (const cmd of cmds) await sql`INSERT INTO iclock_commands (sn, cmd) VALUES (${o.sn}, ${cmd})`;
+    for (const o of others)
+      for (const cmd of cmds)
+        await sql`INSERT INTO iclock_commands (sn, cmd) VALUES (${o.sn}, ${cmd})`;
   }
 
   // Todos los usuarios + plantillas para un reloj nuevo.
@@ -149,8 +174,10 @@ export class IClockService {
       const users = await tx`SELECT * FROM iclock_users ORDER BY pin`;
       for (const u of users) {
         await tx`INSERT INTO iclock_commands (sn, cmd) VALUES (${sn}, ${userCmd(u)})`;
-        const tmpls = await tx`SELECT * FROM iclock_templates WHERE pin = ${u.pin} ORDER BY kind, fid`;
-        for (const t of tmpls) await tx`INSERT INTO iclock_commands (sn, cmd) VALUES (${sn}, ${tmplCmd(t)})`;
+        const tmpls =
+          await tx`SELECT * FROM iclock_templates WHERE pin = ${u.pin} ORDER BY kind, fid`;
+        for (const t of tmpls)
+          await tx`INSERT INTO iclock_commands (sn, cmd) VALUES (${sn}, ${tmplCmd(t)})`;
       }
       await tx`UPDATE iclock_devices SET needs_full_sync = false WHERE sn = ${sn}`;
     });
@@ -169,7 +196,12 @@ export class IClockService {
                    ORDER BY id LIMIT ${CMDS_PER_POLL})
       RETURNING id, cmd`;
     if (!cmds.length) return 'OK';
-    return [...cmds].sort((a, b) => Number(a.id) - Number(b.id)).map((c) => `C:${c.id}:${c.cmd}`).join('\n') + '\n';
+    return (
+      [...cmds]
+        .sort((a, b) => Number(a.id) - Number(b.id))
+        .map((c) => `C:${c.id}:${c.cmd}`)
+        .join('\n') + '\n'
+    );
   }
 
   // /iclock/devicecmd: ID=<id>&Return=<code>&CMD=<...>, uno por renglón.

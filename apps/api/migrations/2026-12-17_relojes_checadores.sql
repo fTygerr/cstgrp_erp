@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS iclock_commands (
 );
 CREATE INDEX IF NOT EXISTS iclock_commands_sn_status ON iclock_commands (sn, status, id);
 
+-- Checadas capturadas a mano por RH (olvidó checar). Las del reloj nunca se
+-- borran; las manuales llevan quién y por qué.
+ALTER TABLE iclock_punches ADD COLUMN IF NOT EXISTS manual boolean NOT NULL DEFAULT false;
+ALTER TABLE iclock_punches ADD COLUMN IF NOT EXISTS reason text;
+ALTER TABLE iclock_punches ADD COLUMN IF NOT EXISTS created_by int;
+-- INFO que el reloj manda en getrequest: fw,usuarios,huellas,checadas,ip,...,rostros
+ALTER TABLE iclock_devices ADD COLUMN IF NOT EXISTS info text;
+INSERT INTO iclock_devices (sn, alias, enabled, needs_full_sync)
+VALUES ('MANUAL', 'Captura manual (RH)', false, false)
+ON CONFLICT (sn) DO NOTHING;
+
 -- Reloj 1 (MB360 Plus). Ya tiene a sus usuarios: no necesita sync completo.
 INSERT INTO iclock_devices (sn, alias, enabled, needs_full_sync)
 VALUES ('BQC2263000158', 'Reloj 1', true, false)

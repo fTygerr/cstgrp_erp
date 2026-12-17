@@ -47,7 +47,13 @@ export class IClockController {
     if (p !== '/iclock/getrequest' || url.searchParams.has('INFO'))
       console.log(
         'ICLOCK ' +
-          JSON.stringify({ method: req.method, url: req.url, ip: req.ip, size: body.length, body: body.slice(0, 300) }),
+          JSON.stringify({
+            method: req.method,
+            url: req.url,
+            ip: req.ip,
+            size: body.length,
+            body: body.slice(0, 300),
+          }),
       );
 
     const dev = await this.iclock.touch(sn, req.ip);
@@ -63,7 +69,11 @@ export class IClockController {
       else if (table === 'options') await this.iclock.saveOptions(sn, body);
       return 'OK';
     }
-    if (p === '/iclock/getrequest') return this.iclock.nextCommands(dev);
+    if (p === '/iclock/getrequest') {
+      const info = url.searchParams.get('INFO');
+      if (info) await this.iclock.saveInfo(sn, info);
+      return this.iclock.nextCommands(dev);
+    }
     if (p === '/iclock/devicecmd') {
       await this.iclock.ackCommands(sn, body);
       return 'OK';

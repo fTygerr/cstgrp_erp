@@ -19,14 +19,15 @@ Release procedure (proven, used for Phase 1 on 2026-07-23):
 - [ ] **Relojes checadores (/iclock). No liberar sin OK de Hector.**
   1. Migración `2026-12-17_relojes_checadores.sql` en prod (5 tablas nuevas
      `iclock_*`, no toca nada existente; da de alta el Reloj 1
-     BQC2263000158). Corrida en testing el 2026-12-17.
+     BQC2263000158 y el dispositivo MANUAL para checadas capturadas por
+     RH). Corrida en testing el 2026-12-17.
   2. El reloj ZKTeco no soporta HTTPS: en prod hace falta una ruta HTTP SIN
      redirect en Traefik para `/iclock` de `api.cstgrp.com` (archivo en
      /etc/dokploy/traefik/dynamic/, igual a `erp-iclock-testing.yml` pero
      apuntando a `erp-backend-foso5j:3000`). Sin ella el reloj recibe 301.
-  3. Los datos de testing (usuarios/huellas de los relojes) NO están en prod:
-     al pasar el Reloj 1 a api.cstgrp.com, editar/re-registrar un usuario
-     lo manda solo; o copiar `iclock_users`/`iclock_templates` de testing.
+  3. Copiar `iclock_users` (los 78 + 99999) e `iclock_templates` de testing
+     a prod (`pg_dump --data-only --column-inserts -t ...`). Sin eso el
+     reloj 2 no recibe a nadie y Relojes dice "No está en los relojes".
   4. Reloj 2: alta con `INSERT INTO iclock_devices (sn, alias, enabled,
      needs_full_sync) VALUES ('<serial>', 'Reloj 2', true, true)`; al
      conectarse recibe todos los usuarios.

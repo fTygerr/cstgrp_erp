@@ -3,7 +3,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import api from '$lib/utils/server';
-	import { showSuccess } from '$lib/utils/showToast';
+	import { showError, showSuccess } from '$lib/utils/showToast';
 	import { FileDown, PlusCircle } from 'lucide-svelte';
 	import CusTable from '$lib/components/basic/CusTable.svelte';
 	import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '$lib/components/ui/table';
@@ -21,6 +21,9 @@
 		getAreas
 	} from '$lib/utils/queries';
 	import AssistanceSelect from './AssistanceSelect.svelte';
+	import ClockCell from './ClockCell.svelte';
+	import ClockDayDialog from './ClockDayDialog.svelte';
+	import { isPending, type ClockDay } from './clocks';
 	import { refetch } from '$lib/utils/query';
 
 	let assistances: any[] = $state([]);
@@ -28,10 +31,75 @@
 	let dateSelected: any = $state(new Date().toISOString().split('T')[0]);
 	let areaSelected: string = $state('');
 
+	// Relojes checadores: checadas de la semana por número de empleado
+	let clockWeek: Record<string, ClockDay[]> = $state({});
+	let onlyPending = $state(false);
+	let dialogOpen = $state(false);
+	// se guarda el id de la fila (no su posición): la lista se recarga cada 5 s
+	let dialogId: number | null = $state(null);
+	let dialogDay: number = $state(0);
+	let dialogAssistance = $derived(
+		dialogId === null ? null : assistances.find((a) => Number(a.id) === dialogId) || null
+	);
+
+	function rowPending(a: any) {
+		const days = clockWeek[String(a.noEmpleado)];
+		if (!days) return false;
+		return [0, 1, 2, 3, 4].some((d) =>
+			isPending(days[d]?.suggestion ?? null, a['incidenceId' + d], a['hours' + d])
+		);
+	}
+
 	function filterAssistances() {
 		filteredAssistances = assistances.filter((e) => {
-			return Number(e.actualAreaId) === Number(areaSelected);
+			return Number(e.actualAreaId) === Number(areaSelected) && (!onlyPending || rowPending(e));
 		});
+	}
+
+	const clockWeekQuery = createQuery({
+		queryKey: ['clock-week'],
+		queryFn: async () => {
+			try {
+				clockWeek = (await api.get('/clocks/week/' + dateSelected)).data.employees;
+			} catch {
+				clockWeek = {};
+			}
+			return null;
+		},
+		refetchInterval: 30000
+	});
+	$clockWeekQuery.data;
+
+	const devicesQuery = createQuery({
+		queryKey: ['clock-devices'],
+		queryFn: async () => (await api.get('/clocks/devices')).data,
+		refetchInterval: 15000
+	});
+
+	let pendingCount = $derived(
+		assistances.filter((e) => Number(e.actualAreaId) === Number(areaSelected) && rowPending(e))
+			.length
+	);
+
+	function openDay(i: number, d: number) {
+		dialogId = Number(filteredAssistances[i].id);
+		dialogDay = d;
+		dialogOpen = true;
+	}
+
+	async function applyFromClock(incidence: string, hours: number) {
+		const d = dialogDay;
+		const row = assistances.find((a) => Number(a.id) === dialogId);
+		if (!row) return showError(null, 'No se encontró la fila, recarga la página');
+		row['incidenceId' + d] = incidence;
+		row['hours' + d] = hours;
+		try {
+			await saveAssistanceRow(row);
+			showSuccess('Asistencia actualizada');
+		} catch (err: any) {
+			showError(err);
+		}
+		refetch(['assistance-week']);
 	}
 
 	const positionQuery = createQuery({
@@ -63,29 +131,33 @@
 	let allAreas = $derived(getAllOptions($areasQuery.data));
 
 	async function editAssistance(i: number) {
+		await saveAssistanceRow(filteredAssistances[i]);
+	}
+
+	async function saveAssistanceRow(row: any) {
 		await api.put('assistance', {
-			...filteredAssistances[i],
-			id: parseInt(filteredAssistances[i].id || ''),
-			incidenceId0: parseInt(filteredAssistances[i].incidenceId0 || ''),
-			incidenceId1: parseInt(filteredAssistances[i].incidenceId1 || ''),
-			incidenceId2: parseInt(filteredAssistances[i].incidenceId2 || ''),
-			incidenceId3: parseInt(filteredAssistances[i].incidenceId3 || ''),
-			incidenceId4: parseInt(filteredAssistances[i].incidenceId4 || ''),
-			areaId0: parseInt(filteredAssistances[i].areaId0 || ''),
-			areaId1: parseInt(filteredAssistances[i].areaId1 || ''),
-			areaId2: parseInt(filteredAssistances[i].areaId2 || ''),
-			areaId3: parseInt(filteredAssistances[i].areaId3 || ''),
-			areaId4: parseInt(filteredAssistances[i].areaId4 || ''),
-			hours0: parseInt(filteredAssistances[i].hours0),
-			hours1: parseInt(filteredAssistances[i].hours1),
-			hours2: parseInt(filteredAssistances[i].hours2),
-			hours3: parseInt(filteredAssistances[i].hours3),
-			hours4: parseInt(filteredAssistances[i].hours4),
-			supportmin0: parseInt(filteredAssistances[i].supportmin0),
-			supportmin1: parseInt(filteredAssistances[i].supportmin1),
-			supportmin2: parseInt(filteredAssistances[i].supportmin2),
-			supportmin3: parseInt(filteredAssistances[i].supportmin3),
-			supportmin4: parseInt(filteredAssistances[i].supportmin4)
+			...row,
+			id: parseInt(row.id || ''),
+			incidenceId0: parseInt(row.incidenceId0 || ''),
+			incidenceId1: parseInt(row.incidenceId1 || ''),
+			incidenceId2: parseInt(row.incidenceId2 || ''),
+			incidenceId3: parseInt(row.incidenceId3 || ''),
+			incidenceId4: parseInt(row.incidenceId4 || ''),
+			areaId0: parseInt(row.areaId0 || ''),
+			areaId1: parseInt(row.areaId1 || ''),
+			areaId2: parseInt(row.areaId2 || ''),
+			areaId3: parseInt(row.areaId3 || ''),
+			areaId4: parseInt(row.areaId4 || ''),
+			hours0: parseInt(row.hours0),
+			hours1: parseInt(row.hours1),
+			hours2: parseInt(row.hours2),
+			hours3: parseInt(row.hours3),
+			hours4: parseInt(row.hours4),
+			supportmin0: parseInt(row.supportmin0),
+			supportmin1: parseInt(row.supportmin1),
+			supportmin2: parseInt(row.supportmin2),
+			supportmin3: parseInt(row.supportmin3),
+			supportmin4: parseInt(row.supportmin4)
 		});
 	}
 
@@ -122,9 +194,31 @@
 			menu
 			type="date"
 			bind:value={dateSelected}
-			onchange={() => refetch(['assistance-week'])}
+			onchange={() => {
+				refetch(['assistance-week']);
+				refetch(['clock-week']);
+			}}
 			class="max-w-36"
 		/>
+		<label class="flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs">
+			<input type="checkbox" bind:checked={onlyPending} onchange={() => filterAssistances()} />
+			Solo por revisar{#if areaSelected && pendingCount}<span
+					class="rounded bg-orange-100 px-1 font-medium text-orange-900">{pendingCount}</span
+				>{/if}
+		</label>
+		{#each $devicesQuery.data?.filter((d: any) => d.enabled) ?? [] as dev}
+			<span
+				class="flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs"
+				title={dev.lastSeen
+					? 'Última señal: ' + new Date(dev.lastSeen).toLocaleString('es-MX')
+					: 'Sin señal'}
+			>
+				<span class={`size-2 rounded-full ${dev.online ? 'bg-green-600' : 'bg-neutral-400'}`}
+				></span>
+				{dev.alias || dev.sn}
+				<span class="text-muted-foreground">{dev.online ? 'en línea' : 'sin conexión'}</span>
+			</span>
+		{/each}
 	{/snippet}
 	{#snippet right()}
 		{#if $userData?.permissions.assistance === 3}
@@ -168,61 +262,25 @@
 						>{$positionsQuery.data?.[assistance.positionId]?.name || ''}</Badge
 					></TableCell
 				>
-				<TableCell class="p-[1px] py-[2px]">
-					<AssistanceSelect
-						{areas}
-						{incidences}
-						bind:areaId={filteredAssistances[i].areaId0}
-						bind:value={filteredAssistances[i].incidenceId0}
-						bind:hours={filteredAssistances[i].hours0}
-						bind:supportmin={filteredAssistances[i].supportmin0}
-						onValueChange={() => editAssistance(i)}
-					/>
-				</TableCell>
-				<TableCell class="p-[1px] py-[2px]">
-					<AssistanceSelect
-						{areas}
-						{incidences}
-						bind:areaId={filteredAssistances[i].areaId1}
-						bind:value={filteredAssistances[i].incidenceId1}
-						bind:hours={filteredAssistances[i].hours1}
-						bind:supportmin={filteredAssistances[i].supportmin1}
-						onValueChange={() => editAssistance(i)}
-					/>
-				</TableCell>
-				<TableCell class="p-[1px] py-[2px]">
-					<AssistanceSelect
-						{areas}
-						{incidences}
-						bind:areaId={filteredAssistances[i].areaId2}
-						bind:value={filteredAssistances[i].incidenceId2}
-						bind:hours={filteredAssistances[i].hours2}
-						bind:supportmin={filteredAssistances[i].supportmin2}
-						onValueChange={() => editAssistance(i)}
-					/>
-				</TableCell>
-				<TableCell class="p-[1px] py-[2px]">
-					<AssistanceSelect
-						{areas}
-						{incidences}
-						bind:areaId={filteredAssistances[i].areaId3}
-						bind:value={filteredAssistances[i].incidenceId3}
-						bind:hours={filteredAssistances[i].hours3}
-						bind:supportmin={filteredAssistances[i].supportmin3}
-						onValueChange={() => editAssistance(i)}
-					/>
-				</TableCell>
-				<TableCell class="p-[1px] py-[2px]">
-					<AssistanceSelect
-						{areas}
-						{incidences}
-						bind:areaId={filteredAssistances[i].areaId4}
-						bind:value={filteredAssistances[i].incidenceId4}
-						bind:hours={filteredAssistances[i].hours4}
-						bind:supportmin={filteredAssistances[i].supportmin4}
-						onValueChange={() => editAssistance(i)}
-					/>
-				</TableCell>
+				{#each [0, 1, 2, 3, 4] as d}
+					<TableCell class="p-[1px] py-[2px] align-top">
+						<ClockCell
+							day={clockWeek[String(assistance.noEmpleado)]?.[d]}
+							incidence={assistance['incidenceId' + d]}
+							hours={assistance['hours' + d]}
+							onOpen={() => openDay(i, d)}
+						/>
+						<AssistanceSelect
+							{areas}
+							{incidences}
+							bind:areaId={filteredAssistances[i]['areaId' + d]}
+							bind:value={filteredAssistances[i]['incidenceId' + d]}
+							bind:hours={filteredAssistances[i]['hours' + d]}
+							bind:supportmin={filteredAssistances[i]['supportmin' + d]}
+							onValueChange={() => editAssistance(i)}
+						/>
+					</TableCell>
+				{/each}
 			</TableRow>
 		{/each}
 		{#if !filteredAssistances[0]}
@@ -237,3 +295,14 @@
 		{/if}
 	</TableBody>
 </CusTable>
+
+{#if dialogAssistance}
+	<ClockDayDialog
+		bind:open={dialogOpen}
+		noEmpleado={String(dialogAssistance.noEmpleado)}
+		name={dialogAssistance.name}
+		day={clockWeek[String(dialogAssistance.noEmpleado)]?.[dialogDay]}
+		canEdit={($userData?.permissions.assistance ?? 0) >= 2}
+		onApply={applyFromClock}
+	/>
+{/if}
